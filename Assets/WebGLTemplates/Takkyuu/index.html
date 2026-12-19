@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0f1b2d; overflow: hidden; overscroll-behavior: none; }
+    body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #stage { position: fixed; inset: 0; margin: auto; }
+    #unity-canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; background: #0f1b2d; }
+    #loading { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; color: #fff; font: 16px/1.6 "Hiragino Sans", "Noto Sans JP", sans-serif; pointer-events: none; text-align: center; }
+    #bar { width: 60%; height: 8px; border-radius: 4px; background: #2a3b55; overflow: hidden; }
+    #fill { width: 0; height: 100%; background: #ff7a2f; }
+    #loading.error { padding: 24px; }
+    #loading.error #bar { display: none; }
+  </style>
+  <!-- PeerJS: ゲームデータは P2P で直接送受信し、接続相手を探す時だけ PeerJS の無料シグナリングサーバーを使う -->
+  <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="unity-canvas" tabindex="-1"></canvas>
+    <div id="loading">
+      <div id="message">読み込み中…</div>
+      <div id="bar"><div id="fill"></div></div>
+    </div>
+  </div>
+  <script>
+    var stage = document.getElementById('stage');
+    var loading = document.getElementById('loading');
+    var message = document.getElementById('message');
+
+    function fitStage() {
+      var w = window.innerWidth, h = window.innerHeight;
+      stage.style.width = Math.min(w, Math.round(h * 9 / 16)) + 'px';
+      stage.style.height = h + 'px';
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    function showError(text) {
+      loading.style.display = 'flex';
+      loading.className = 'error';
+      message.textContent = text;
+    }
+
+    var config = {
+      dataUrl: 'Build/{{{ DATA_FILENAME }}}',
+      frameworkUrl: 'Build/{{{ FRAMEWORK_FILENAME }}}',
+#if USE_WASM
+      codeUrl: 'Build/{{{ CODE_FILENAME }}}',
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: 'Build/{{{ MEMORY_FILENAME }}}',
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: 'Build/{{{ SYMBOLS_FILENAME }}}',
+#endif
+      streamingAssetsUrl: 'StreamingAssets',
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+      devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
+    };
+
+    var script = document.createElement('script');
+    script.src = 'Build/{{{ LOADER_FILENAME }}}';
+    script.onload = function () {
+      createUnityInstance(document.getElementById('unity-canvas'), config, function (progress) {
+        document.getElementById('fill').style.width = Math.round(progress * 100) + '%';
+      }).then(function (instance) {
+        window.unityInstance = instance;
+        loading.style.display = 'none';
+      }).catch(function (err) { showError('起動に失敗しました: ' + err); });
+    };
+    script.onerror = function () { showError('ゲームデータを読み込めませんでした。ページを再読み込みしてください。'); };
+    document.body.appendChild(script);
+  </script>
+</body>
+</html>
